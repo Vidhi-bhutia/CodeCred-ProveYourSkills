@@ -140,7 +140,7 @@ export function ImportModal({ close }: { close: () => void }) {
               <Search size={17} />
               <input
                 aria-label="Search all discovered GitHub repositories"
-                placeholder="Search loaded repositories…"
+                placeholder="Search all discovered repositories…"
                 value={q}
                 onChange={(e) => {
                   setQ(e.target.value);
@@ -217,8 +217,7 @@ export function ImportModal({ close }: { close: () => void }) {
               <span>
                 {busy ? (
                   <>
-                    <RefreshCw className="spin" size={15} /> Analyzing source
-                    files. This may take a few minutes…
+                    <RefreshCw className="spin" size={15} /> Saving your showcase…
                   </>
                 ) : (
                   `${selected.length} selected`
@@ -229,7 +228,7 @@ export function ImportModal({ close }: { close: () => void }) {
                 className="button primary"
                 onClick={submit}
               >
-                {busy ? "Importing…" : "Import selected"}{" "}
+                {busy ? "Saving…" : "Add to Featured"}{" "}
                 {!busy && <ArrowRight size={16} />}
               </button>
             </div>

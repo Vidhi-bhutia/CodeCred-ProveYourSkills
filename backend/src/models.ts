@@ -55,6 +55,7 @@ const repositorySchema = new Schema(
     processedRun: String,
     pushedAtGithub: Date,
     analyzedPushedAt: Date,
+    analyzedBranch: String,
     analysisVersion: Number,
     activity: Schema.Types.Mixed,
     activitySyncedAt: Date,

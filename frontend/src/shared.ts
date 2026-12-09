@@ -1,4 +1,11 @@
-export const colors = ["#124b33","#176b45","#388754","#659e76","#8bb597","#b6d5bd"];
+export const colors = [
+  "#124b33",
+  "#176b45",
+  "#388754",
+  "#659e76",
+  "#8bb597",
+  "#b6d5bd",
+];
 
 export const format = (n: number) => n.toLocaleString();
 

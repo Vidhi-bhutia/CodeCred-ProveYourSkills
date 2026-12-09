@@ -243,6 +243,7 @@ export function Profile() {
           </span>
         ))}
       </div>
+      <div className="info-strip"><ShieldCheck size={19}/><span>Account-wide evidence: {stats.analyzedCount} of {stats.repositoryCount} eligible public repositories analyzed. {stats.featuredCount} featured for presentation. {stats.skippedCount > 0 ? `${stats.skippedCount} repositories could not be analyzed; their LOC is excluded.` : 'Unfeatured repositories still contribute to these analytics.'}</span></div>
       <div className="profile-evidence">
         <div className="card">
           <div className="card-heading">

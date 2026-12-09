@@ -8,9 +8,7 @@ export type SyncStore = {
   finishDiscovery(run: string): Promise<void>;
   next(run: string): Promise<any | null>;
   save(id: unknown, patch: Record<string, unknown>): Promise<void>;
-  counts(
-    run: string,
-  ): Promise<{
+  counts(run: string): Promise<{
     discovered: number;
     analyzed: number;
     skipped: number;
@@ -33,6 +31,7 @@ export function canReuseAnalysis(record: any, repo: any) {
   return (
     record.status === "ready" &&
     record.analysisVersion === 1 &&
+    record.analyzedBranch === repo.default_branch &&
     record.analyzedPushedAt &&
     repo.pushed_at &&
     new Date(record.analyzedPushedAt).getTime() ===
@@ -96,6 +95,12 @@ export async function performSync(
         await store.progress(await store.counts(job.run));
         continue;
       }
+      // Persist source evidence before slower activity endpoints. A rate-limit
+      // pause must not cause a large, completed source analysis to run again.
+      await store.save(record._id, {
+        ...evidence, eligible:true,status:'ready',error:null,analysisVersion:1,
+        analyzedPushedAt:repo.pushed_at,analyzedBranch:repo.default_branch,syncedAt:new Date(),
+      });
       const activity = await source.activity(repo);
       await store.checkpoint();
       await store.save(record._id, {
@@ -105,6 +110,7 @@ export async function performSync(
         error: null,
         analysisVersion: 1,
         analyzedPushedAt: repo.pushed_at,
+        analyzedBranch: repo.default_branch,
         syncedAt: new Date(),
         activity,
         activitySyncedAt: new Date(),

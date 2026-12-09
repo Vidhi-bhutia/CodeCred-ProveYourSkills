@@ -1,10 +1,11 @@
 import { githubPage, HttpError } from "./github.js";
 let nextSearch = 0;
-async function searchCount(query: string, token: string) {
+async function searchCount(query: string, token: string, checkpoint:()=>Promise<void>) {
   // Search has a separate, much smaller quota than core API calls.
   const delay = Math.max(0, nextSearch - Date.now());
   nextSearch = Math.max(nextSearch, Date.now()) + 2200;
   if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+  await checkpoint();
   const { data } = await githubPage(
     `/search/issues?q=${encodeURIComponent(query)}&per_page=1`,
     token,
@@ -15,9 +16,11 @@ export async function repositoryActivity(
   repo: any,
   login: string,
   token: string,
+  checkpoint:()=>Promise<void> = async()=>{},
 ) {
   const unavailable: string[] = [];
   async function measurable(name: string, fn: () => Promise<number | null>) {
+    await checkpoint();
     try {
       const result = await fn();
       if (result === null) unavailable.push(name);
@@ -42,16 +45,16 @@ export async function repositoryActivity(
   });
   const base = `repo:${repo.full_name} author:${login}`;
   const pullRequests = await measurable("pullRequests", () =>
-    searchCount(`${base} is:pr`, token),
+    searchCount(`${base} is:pr`, token, checkpoint),
   );
   const mergedPullRequests = await measurable("mergedPullRequests", () =>
-    searchCount(`${base} is:pr is:merged`, token),
+    searchCount(`${base} is:pr is:merged`, token, checkpoint),
   );
   const issues = await measurable("issues", () =>
-    searchCount(`${base} is:issue`, token),
+    searchCount(`${base} is:issue`, token, checkpoint),
   );
   const closedIssues = await measurable("closedIssues", () =>
-    searchCount(`${base} is:issue is:closed`, token),
+    searchCount(`${base} is:issue is:closed`, token, checkpoint),
   );
   const contributors = await measurable("contributors", async () => {
     if (!repo.size) return 0;
@@ -69,6 +72,7 @@ export async function repositoryActivity(
       const visited = new Set<number>();
       const seen = new Set<string>();
       while (page !== null) {
+        await checkpoint();
         if (visited.has(page)) throw new Error("Repeating commit page");
         visited.add(page);
         const result: {

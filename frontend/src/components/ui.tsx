@@ -208,9 +208,10 @@ export function Methodology() {
         </p>
         <p>
           Repository codebase size is shared project evidence, not the amount of
-          code you personally wrote. Personal commit additions, deletions, pull
-          requests, issues and contribution calendars are currently unavailable.
-          We don’t substitute repository activity for personal activity.
+          code you personally wrote. Personal commits, pull requests and issues
+          use GitHub author attribution and show measured repository coverage.
+          The activity calendar covers 90 days. Additions and deletions remain
+          unavailable. Featuring a project never changes account analytics.
         </p>
         <p>
           Language tags need at least 20 eligible lines. Framework tags require

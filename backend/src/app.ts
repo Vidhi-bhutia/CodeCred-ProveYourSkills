@@ -15,10 +15,7 @@ import { aggregate, badges, similarity } from "./analytics.js";
 import {
   HttpError,
   github,
-  metadata,
-  analyze,
   encrypt,
-  decrypt,
 } from "./github.js";
 declare module "express-session" {
   interface SessionData {
@@ -101,12 +98,6 @@ async function current(req: express.Request) {
     : null;
   if (!user) throw new HttpError(401, "Sign in with GitHub to continue.");
   return user;
-}
-async function tokenFor(user: Awaited<ReturnType<typeof current>>) {
-  const account = await User.findById(user._id).select("+token");
-  if (!account?.connected || !account.token)
-    throw new HttpError(409, "GitHub is disconnected. Reconnect in Settings.");
-  return decrypt(account.token);
 }
 function publicUser(u: any) {
   return {

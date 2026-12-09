@@ -56,7 +56,7 @@ export function Landing() {
             </h1>
             <p>
               You’ve put in the work. Build a developer identity that shows it —
-              with real evidence from the projects you choose.
+              with account-wide public GitHub evidence and a project showcase you curate.
             </p>
             <div className="hero-buttons">
               <Login />
@@ -65,7 +65,7 @@ export function Landing() {
               </Link>
             </div>
             <div className="hero-footnote">
-              <ShieldCheck size={16} /> Your repositories. Your choice. Always.
+              <ShieldCheck size={16} /> Automatic public analytics. Your choice of showcase.
             </div>
           </div>
           <div

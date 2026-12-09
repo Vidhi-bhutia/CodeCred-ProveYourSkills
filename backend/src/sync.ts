@@ -195,7 +195,7 @@ async function runJob(job: any) {
         ),
       repository: (id) => github(`/repositories/${id}`, token),
       analyze: (repo, check) => analyze(repo, token, check),
-      activity: (repo) => repositoryActivity(repo, user.githubLogin, token),
+      activity: (repo) => repositoryActivity(repo, user.githubLogin, token, checkpoint),
     });
     await User.updateOne({ _id: user._id }, { $set: { analyticsVersion: 1 } });
   } catch (error) {
@@ -209,7 +209,7 @@ async function runJob(job: any) {
         state: retry ? "waiting" : http?.status === 409 ? "cancelled" : "error",
         error:
           http?.message ||
-          "GitHub synchronization interrupted. Retrying automatically.",
+          (retry ? "GitHub synchronization interrupted. Retrying automatically." : "Synchronization failed after repeated attempts. Refresh GitHub Analytics to retry."),
         retryAt:
           http?.retryAt ||
           new Date(Date.now() + Math.min(3600000, 60000 * 2 ** job.attempts)),

@@ -63,11 +63,12 @@ export async function githubPage<T = any>(
       401,
       "GitHub authorization expired. Reconnect GitHub in Settings.",
     );
+  const forbiddenMessage = response.status === 403 ? String((await response.clone().json().catch(()=>({}))).message || '') : '';
   if (
     response.status === 429 ||
     (response.status === 403 &&
       (response.headers.get("x-ratelimit-remaining") === "0" ||
-        response.headers.has("retry-after")))
+        response.headers.has("retry-after") || /rate limit|abuse detection/i.test(forbiddenMessage)))
   )
     throw new HttpError(
       429,
@@ -121,10 +122,12 @@ export async function analyze(
       excludedFiles: 0,
       analyzedSha: null,
     };
+  await checkpoint();
   const commit = await github(
     `/repos/${repo.full_name}/commits/${encodeURIComponent(repo.default_branch)}`,
     token,
   );
+  await checkpoint();
   const tree = await github(
     `/repos/${repo.full_name}/git/trees/${commit.commit.tree.sha}?recursive=1`,
     token,

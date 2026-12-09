@@ -1,6 +1,6 @@
 # CodeCred
 
-Developer identity backed by explicitly selected public GitHub projects. The existing `frontend/` and `backend/` folders contain separate applications.
+Developer identity backed by automatic analytics across all eligible public GitHub repositories, with an independently curated featured showcase. The existing `frontend/` and `backend/` folders contain separate applications.
 
 ## Local setup
 
@@ -33,7 +33,8 @@ Without configuration, the landing page works and `/api/health` reports readines
 - GitHub authorization-code OAuth: expiring state validation, regenerated sessions, HTTP-only cookies, encrypted tokens, stable GitHub identity and logout.
 - Onboarding and profile editing: unique username, GitHub avatar, bio, location, interests, optional links. Private profiles and discovery-off are the defaults.
 - `/u/username` profiles; private profiles are owner-only. Additional authorized private viewers are not supported yet.
-- Paginated public repository selection, search over loaded pages, explicit import confirmation, pin/unpin, removal and manual refresh. Three imports per request; twenty selected repositories per account.
+- Automatic account-wide public repository discovery after login, following every GitHub pagination link with no repository-count cap or minimum. A MongoDB-backed worker records progress, resumes interrupted jobs, and waits for GitHub rate limits.
+- Independent Featured Repositories: searchable selection over all discovered projects, add/remove, reorder, and GitHub links. Featuring and unfeaturing change presentation fields only; they never delete code analytics.
 - Real repository language/line analysis, supported technology evidence, timestamps, synchronization errors and evidence badges.
 - Public opted-in discovery, name/username and technology filtering, weighted similarities, follow/unfollow, kudos and public connection lists.
 - Daily deduplicated profile views excluding self-visits; disconnect with a data-retention choice; reconnect; account deletion.
@@ -51,7 +52,7 @@ Set `DNS_SERVERS=1.1.1.1,8.8.8.8` in `backend/.env` and restart the backend. Thi
 
 Supported extensions are defined in `backend/src/analytics.ts`. Common dependency, generated, vendored and build folders, declarations, lockfiles, binary contents, minified names, generated-file headers and very long source lines are excluded. These are documented heuristics, not perfect Linguist classification. Forks and archived projects are labeled; their codebase is never claimed as original personal work.
 
-Analysis is bounded to 350 eligible files, 500 KB per file, and 8 MB total. Truncated trees and oversized repositories fail without publishing partial figures. Requests are sequential with timeouts and upstream error handling. Empty repositories have zero lines. Interrupted analyses are marked for retry on startup. A five-minute successful-sync cooldown limits refreshes.
+Analysis is bounded to 350 eligible files, 500 KB per file, and 8 MB total. Truncated trees and oversized repositories fail without publishing partial figures. Requests are sequential with timeouts and upstream error handling. Empty repositories have zero lines. Interrupted jobs resume after their database lease expires. Refresh GitHub Analytics queues a new background run (one-minute cooldown). Source analysis is reused when the pushed timestamp and default branch are unchanged; activity is refreshed for each requested run. No analysis is triggered by ordinary dashboard visits after the initial job has been queued.
 
 Language tags require 20 eligible lines. React requires JSX/TSX implementation with a React import/reference and ten lines. Django and Express require implementation imports and ten lines. README mentions do not award tags. Project cards expose supporting language lines.
 
@@ -59,11 +60,11 @@ Similarity: 65% cosine similarity of normalized language LOC, 25% Jaccard eviden
 
 Badge rules: first successful analysis; at least 100 lines in each of three languages; five successfully analyzed projects. Badges describe repository evidence rather than expertise or personal authorship.
 
-**Unavailable:** personal additions/deletions, personal commits, PRs, issues, external contributions, collaboration attribution, contribution calendars and trend graphs. The UI labels personal contribution metrics unavailable instead of substituting repository-wide activity.
+Personal commits are measured on each default branch using GitHub author filtering; PRs and issues use author-filtered search. Created/merged PRs and created/closed issues are counted separately. A 90-day daily commit calendar and multi-contributor/external-contribution repository counts are provided when measurable. Each metric exposes repository coverage; incomplete or inaccessible metrics are unavailable. Counts sum per repository, so a commit shared by a fork and its upstream can appear more than once. Contributor lists do not establish personal collaboration. **Unavailable:** personal additions/deletions, exact authored LOC, and trend graphs.
 
 ## Security and data
 
-MongoDB models store users/preferences/encrypted tokens, repository metadata/analytics/tags, follow/kudos edges, and expiring hashed view records. Badges and matches are derived. Unique indexes protect GitHub identity, username, selected repository identity, social edges and view deduplication. Sessions use MongoDB with a seven-day expiry.
+MongoDB models store users/preferences/encrypted tokens, repository metadata/analytics/tags/featured order, durable sync jobs, follow/kudos edges, and expiring hashed view records. Badges and matches are derived. Unique indexes protect GitHub identity, username, selected repository identity, social edges and view deduplication. Sessions use MongoDB with a seven-day expiry.
 
 Tokens use AES-256-GCM with random IVs and an independent encryption key. The API uses Helmet, exact frontend CORS, Origin validation on mutations, Zod input validation, JSON limits, rate limiting and ownership checks. Private profiles return the same 404 as nonexistent profiles. Discovery requires public visibility and explicit opt-in on every request. Connection lists omit private profiles.
 
@@ -87,8 +88,8 @@ The frontend uses Rollup's official WebAssembly package through an npm alias/ove
 Authenticated acceptance checklist after configuration:
 
 1. Sign in and onboard. Confirm private/off defaults and check private profile denial from another browser.
-2. Import a small public project. Compare its metadata and eligible lines with GitHub. Confirm unselected projects never appear.
-3. Pin, refresh and remove projects; verify aggregates update. Test oversized/empty/fork repositories and GitHub errors.
+2. Sign in with accounts having 1, 15, 50 or 100 public repositories. Confirm automatic discovery and analytics without featuring anything; compare eligible source counts with GitHub.
+3. Feature three projects, reorder them, then remove one from Featured. Confirm account analytics remain unchanged. Refresh GitHub Analytics and confirm no duplicate repository records or contribution accumulation. Inspect visible skip reasons for oversized/unsupported repositories.
 4. With two public opted-in accounts, search, compare matches, follow/unfollow, give/remove kudos and inspect public connections.
 5. Opt out or make a profile private; verify discovery and public endpoints reflect the change immediately.
 6. Visit a public profile and refresh; verify daily deduplication and exclusion of self-visits.
@@ -100,4 +101,8 @@ Build `frontend/dist` for static hosting with an SPA fallback to `index.html`. R
 
 Set production `FRONTEND_URL`, `GITHUB_CALLBACK_URL`, `NODE_ENV=production` and strong secrets. Update the GitHub OAuth callback. Terminate HTTPS at a trusted proxy, strip client-supplied forwarded headers, and allow one proxy hop. Secure cookies require HTTPS. Keep encryption keys stable and backed up; changing the key requires reconnecting accounts or re-encrypting tokens.
 
-Use a single API process: the current import lock is process-local. Before multi-instance production, add a durable worker queue, distributed locking, cached conditional GitHub requests and observability, and run the authenticated acceptance checklist. Review database indexes as migrations if disabling Mongoose auto-indexing. No hosted deployment or external credential provisioning is included.
+The worker uses persisted cursors, unique owner/repository records, renewable leases and idempotent replacement of analytics. Use a single API/worker process for this MVP; strict transactional fencing and per-user fair scheduling are future hardening for multi-instance deployments. GitHub source analysis is cached in MongoDB; no source blobs are retained. Run the authenticated acceptance checklist before production. Review database indexes as migrations if disabling Mongoose auto-indexing. No hosted deployment or external credential provisioning is included.
+
+## Account analytics correction
+
+See [docs/analytics-correction.md](docs/analytics-correction.md) for the changed files, additive schema migration, synchronization lifecycle, acceptance coverage and remaining limits.

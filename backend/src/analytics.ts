@@ -68,7 +68,7 @@ export function aggregate(repos: EvidenceRepo[]) {
     "closedIssues",
     "contributors",
   ] as const;
-  const activity: Record<string, number | null> = {};
+  const activity = {} as Record<(typeof activityMetrics)[number], number | null>;
   const coverage: Record<string, number> = {};
   for (const metric of activityMetrics) {
     const verified = repos.filter(
