@@ -52,13 +52,17 @@ export async function repositoryActivity(
     searchCount(`${base} is:pr`, token, checkpoint),
   );
   const mergedPullRequests = await measurable("mergedPullRequests", () =>
-    searchCount(`${base} is:pr is:merged`, token, checkpoint),
+    pullRequests === 0
+      ? Promise.resolve(0)
+      : searchCount(`${base} is:pr is:merged`, token, checkpoint),
   );
   const issues = await measurable("issues", () =>
     searchCount(`${base} is:issue`, token, checkpoint),
   );
   const closedIssues = await measurable("closedIssues", () =>
-    searchCount(`${base} is:issue is:closed`, token, checkpoint),
+    issues === 0
+      ? Promise.resolve(0)
+      : searchCount(`${base} is:issue is:closed`, token, checkpoint),
   );
   const contributors = await measurable("contributors", async () => {
     if (!repo.size) return 0;

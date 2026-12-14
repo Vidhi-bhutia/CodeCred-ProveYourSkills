@@ -152,14 +152,15 @@ async function runJob(job: any) {
           },
         );
       },
-      next: async (run) =>
-        Repository.findOne({
+      next: async (run, limit) =>
+        Repository.find({
           owner: job.owner,
           seenRun: run,
           eligible: true,
           processedRun: { $ne: run },
         })
           .sort({ githubId: 1 })
+          .limit(limit)
           .lean(),
       save: async (id, patch) => {
         await checkpoint();

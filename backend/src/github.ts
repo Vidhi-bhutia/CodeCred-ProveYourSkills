@@ -148,7 +148,7 @@ export async function analyze(
       422,
       "Repository tree exceeds the analysis limit. No partial statistics are displayed.",
     );
-  const files = tree.tree.filter(
+  const files: { path: string; sha: string; size: number }[] = tree.tree.filter(
     (f: any) => f.type === "blob" && languageFor(f.path),
   );
   if (
@@ -163,50 +163,64 @@ export async function analyze(
   const languages: Record<string, number> = {};
   const tags = new Set<string>();
   let analyzedFiles = 0;
-  // Bounded sequential requests respect GitHub secondary limits. Source exists only in memory.
-  for (const file of files) {
+  // Fetch small groups while retaining tree order for deterministic analytics.
+  for (let offset = 0; offset < files.length; offset += 4) {
     await checkpoint();
-    const blob = await github(
-      `/repos/${repo.full_name}/git/blobs/${file.sha}`,
-      token,
+    const batch = files.slice(offset, offset + 4);
+    const blobs = await Promise.allSettled(
+      batch.map((file) =>
+        github("/repos/" + repo.full_name + "/git/blobs/" + file.sha, token),
+      ),
     );
-    if (blob.encoding !== "base64")
-      throw new HttpError(
-        422,
-        "Unsupported file encoding. Analysis could not be verified.",
-      );
-    const source = Buffer.from(blob.content, "base64").toString("utf8");
-    if (
-      source.includes("\0") ||
-      /(?:@generated|automatically generated|do not edit|auto-generated)/i.test(
-        source.slice(0, 1000),
+    const failure = blobs.find(
+      (blob) =>
+        blob.status === "rejected" &&
+        blob.reason instanceof HttpError &&
+        [401, 429].includes(blob.reason.status),
+    );
+    if (failure?.status === "rejected") throw failure.reason;
+    for (const [index, file] of batch.entries()) {
+      const result = blobs[index];
+      if (result.status === "rejected") throw result.reason;
+      const blob = result.value;
+      if (blob.encoding !== "base64")
+        throw new HttpError(
+          422,
+          "Unsupported file encoding. Analysis could not be verified.",
+        );
+      const source = Buffer.from(blob.content, "base64").toString("utf8");
+      if (
+        source.includes("\0") ||
+        /(?:@generated|automatically generated|do not edit|auto-generated)/i.test(
+          source.slice(0, 1000),
+        )
       )
-    )
-      continue;
-    // Skip compressed/minified source, even when its filename does not indicate it.
-    if (source.split("\n").some((line) => line.length > 2000)) continue;
-    const language = languageFor(file.path)!;
-    const loc = countLines(source);
-    languages[language] = (languages[language] || 0) + loc;
-    analyzedFiles++;
-    if (
-      /\.(tsx|jsx)$/.test(file.path) &&
-      /(?:from\s*['"]react['"]|React\.)/.test(source) &&
-      loc >= 10
-    )
-      tags.add("React");
-    if (
-      language === "Python" &&
-      /(?:from django|import django)/.test(source) &&
-      loc >= 10
-    )
-      tags.add("Django");
-    if (
-      ["JavaScript", "TypeScript"].includes(language) &&
-      /(?:from\s*['"]express['"]|require\(['"]express['"]\))/.test(source) &&
-      loc >= 10
-    )
-      tags.add("Express");
+        continue;
+      // Skip compressed/minified source, even when its filename does not indicate it.
+      if (source.split("\n").some((line) => line.length > 2000)) continue;
+      const language = languageFor(file.path)!;
+      const loc = countLines(source);
+      languages[language] = (languages[language] || 0) + loc;
+      analyzedFiles++;
+      if (
+        /\.(tsx|jsx)$/.test(file.path) &&
+        /(?:from\s*['"]react['"]|React\.)/.test(source) &&
+        loc >= 10
+      )
+        tags.add("React");
+      if (
+        language === "Python" &&
+        /(?:from django|import django)/.test(source) &&
+        loc >= 10
+      )
+        tags.add("Django");
+      if (
+        ["JavaScript", "TypeScript"].includes(language) &&
+        /(?:from\s*['"]express['"]|require\(['"]express['"]\))/.test(source) &&
+        loc >= 10
+      )
+        tags.add("Express");
+    }
   }
   Object.entries(languages)
     .filter(([, loc]) => loc >= 20)

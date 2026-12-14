@@ -45,11 +45,13 @@ function fixture(count: number) {
       for (const record of records.values())
         if (record.seenRun !== run) record.eligible = false;
     },
-    next: async (run) =>
-      [...records.values()].find(
-        (repo) =>
-          repo.seenRun === run && repo.eligible && repo.processedRun !== run,
-      ) || null,
+    next: async (run, limit) =>
+      [...records.values()]
+        .filter(
+          (repo) =>
+            repo.seenRun === run && repo.eligible && repo.processedRun !== run,
+        )
+        .slice(0, limit),
     save: async (id, patch) => {
       Object.assign(records.get(Number(id)), patch);
     },
@@ -97,6 +99,18 @@ function fixture(count: number) {
 for (const count of [1, 15, 50, 100])
   test(`${count} repositories are automatically discovered and analyzed, independent of featuring`, async () => {
     const f = fixture(count);
+    const analyze = f.source.analyze;
+    let active = 0;
+    let peak = 0;
+    f.source.analyze = async (...args) => {
+      active++;
+      peak = Math.max(peak, active);
+      try {
+        return await analyze(...args);
+      } finally {
+        active--;
+      }
+    };
     await performSync(
       { run: "first", page: 1, phase: "discovering" },
       f.store,
@@ -111,6 +125,7 @@ for (const count of [1, 15, 50, 100])
     assert.equal(stats.featuredCount, 0);
     assert.equal(f.pages.length, Math.ceil(count / 30));
     assert.equal(f.analyses(), count);
+    assert.equal(peak, Math.min(count, 4));
   });
 test("featuring three of fifteen, reordering, and removing one preserve all analytics", async () => {
   const f = fixture(15);

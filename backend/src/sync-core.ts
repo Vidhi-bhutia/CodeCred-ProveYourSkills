@@ -6,7 +6,7 @@ export type SyncStore = {
   progress(update: Record<string, unknown>): Promise<void>;
   discover(repositories: any[], run: string): Promise<void>;
   finishDiscovery(run: string): Promise<void>;
-  next(run: string): Promise<any | null>;
+  next(run: string, limit: number): Promise<any[]>;
   save(id: unknown, patch: Record<string, unknown>): Promise<void>;
   counts(run: string): Promise<{
     discovered: number;
@@ -66,8 +66,7 @@ export async function performSync(
     await store.finishDiscovery(job.run);
     await store.progress({ phase: "analyzing" });
   }
-  let record;
-  while ((record = await store.next(job.run))) {
+  async function analyzeRepository(record: any) {
     await store.checkpoint();
     // Keep previous successful analytics intact while a refresh is pending.
     try {
@@ -79,8 +78,7 @@ export async function performSync(
           error: "Repository is no longer public.",
           processedRun: job.run,
         });
-        await store.progress(await store.counts(job.run));
-        continue;
+        return;
       }
       let evidence: Record<string, unknown> = {};
       try {
@@ -93,8 +91,7 @@ export async function performSync(
           error: error.message,
           processedRun: job.run,
         });
-        await store.progress(await store.counts(job.run));
-        continue;
+        return;
       }
       // Persist source evidence before slower activity endpoints. A rate-limit
       // pause must not cause a large, completed source analysis to run again.
@@ -128,6 +125,7 @@ export async function performSync(
         !(error instanceof HttpError) ||
         error.status === 429 ||
         error.status === 401 ||
+        error.status === 409 ||
         error.status >= 500
       )
         throw error;
@@ -138,7 +136,27 @@ export async function performSync(
         ...(error.status === 404 ? { eligible: false } : {}),
       });
     }
+  }
+  // Drain each batch before retrying so in-flight writes cannot outlive the lease.
+  let records: any[];
+  while ((records = await store.next(job.run, 4)).length) {
+    const results = await Promise.allSettled(records.map(analyzeRepository));
     await store.progress(await store.counts(job.run));
+    const failures = results.filter((result) => result.status === "rejected");
+    const stop = failures.find(
+      ({ reason }) =>
+        reason instanceof HttpError && [401, 409].includes(reason.status),
+    );
+    const rateLimit = failures
+      .map(({ reason }) => reason)
+      .filter(
+        (error): error is HttpError =>
+          error instanceof HttpError && error.status === 429,
+      )
+      .sort(
+        (a, b) => (b.retryAt?.getTime() ?? 0) - (a.retryAt?.getTime() ?? 0),
+      )[0];
+    if (failures.length) throw stop?.reason ?? rateLimit ?? failures[0].reason;
   }
   await store.progress({
     ...(await store.counts(job.run)),

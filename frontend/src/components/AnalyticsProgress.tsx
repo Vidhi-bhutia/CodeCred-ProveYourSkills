@@ -9,9 +9,11 @@ export function AnalyticsProgress({ stats }: { stats: Stats | null }) {
       </div>
     );
   const active = ["queued", "running", "waiting"].includes(sync.state);
+  const discovering = sync.state === "queued" || sync.phase === "discovering";
   return (
     <section
       className="sync-panel"
+      data-state={sync.state}
       aria-label="GitHub analytics synchronization"
     >
       <div className="sync-panel-title">
@@ -41,7 +43,7 @@ export function AnalyticsProgress({ stats }: { stats: Stats | null }) {
           </strong>
         </div>
         <span className="pill">
-          {active ? "IN PROGRESS" : sync.state.toUpperCase()}
+          {sync.state.replace(/^./, (letter) => letter.toUpperCase())}
         </span>
       </div>
       <div className="sync-counts" aria-live="polite">
@@ -61,13 +63,13 @@ export function AnalyticsProgress({ stats }: { stats: Stats | null }) {
       {active && (
         <>
           <progress
+            aria-label="Repositories processed"
             max={Math.max(1, sync.discovered)}
-            value={sync.analyzed + sync.skipped}
+            value={discovering ? undefined : sync.analyzed + sync.skipped}
           />
           <p>
-            All eligible public repositories are included automatically. Figures
-            below reflect completed analyses and may be incomplete while
-            synchronization runs.
+            Analysis continues in the background. You can leave this page and
+            return to check progress.
           </p>
         </>
       )}
