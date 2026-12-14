@@ -79,6 +79,7 @@ export async function performSync(
           error: "Repository is no longer public.",
           processedRun: job.run,
         });
+        await store.progress(await store.counts(job.run));
         continue;
       }
       let evidence: Record<string, unknown> = {};
@@ -98,8 +99,14 @@ export async function performSync(
       // Persist source evidence before slower activity endpoints. A rate-limit
       // pause must not cause a large, completed source analysis to run again.
       await store.save(record._id, {
-        ...evidence, eligible:true,status:'ready',error:null,analysisVersion:1,
-        analyzedPushedAt:repo.pushed_at,analyzedBranch:repo.default_branch,syncedAt:new Date(),
+        ...evidence,
+        eligible: true,
+        status: "ready",
+        error: null,
+        analysisVersion: 1,
+        analyzedPushedAt: repo.pushed_at,
+        analyzedBranch: repo.default_branch,
+        syncedAt: new Date(),
       });
       const activity = await source.activity(repo);
       await store.checkpoint();

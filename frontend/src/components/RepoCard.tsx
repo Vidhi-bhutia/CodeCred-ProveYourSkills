@@ -6,7 +6,6 @@ import {
   Star,
   GitFork,
   RefreshCw,
-  Trash2,
   Pin,
   Info,
   CheckCircle2,
@@ -32,7 +31,9 @@ export function RepoCard({
       notify(
         method === "DELETE"
           ? "Removed from Featured. Account analytics are unchanged."
-          : "Showcase updated. Account analytics are unchanged.",
+          : path === "/refresh"
+            ? "GitHub analytics refresh queued."
+            : "Showcase updated. Account analytics are unchanged.",
       );
     } catch (e) {
       notify((e as Error).message);
@@ -104,7 +105,7 @@ export function RepoCard({
             <>
               <CheckCircle2 size={12} /> Synced {date(repo.syncedAt)}
             </>
-          ) : repo.status === "error" ? (
+          ) : ["error", "skipped"].includes(repo.status) ? (
             <>
               <Info size={13} /> Analysis unavailable
             </>
@@ -133,14 +134,6 @@ export function RepoCard({
               onClick={() => action("/refresh", "POST")}
             >
               <RefreshCw size={14} className={busy ? "spin" : ""} />
-            </button>
-            <button
-              disabled={busy}
-              title="Remove from Featured"
-              aria-label="Remove from Featured"
-              onClick={() => action("", "DELETE")}
-            >
-              <Trash2 size={14} />
             </button>
           </div>
         )}

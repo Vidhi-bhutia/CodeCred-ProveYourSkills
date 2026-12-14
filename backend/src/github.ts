@@ -63,12 +63,23 @@ export async function githubPage<T = any>(
       401,
       "GitHub authorization expired. Reconnect GitHub in Settings.",
     );
-  const forbiddenMessage = response.status === 403 ? String((await response.clone().json().catch(()=>({}))).message || '') : '';
+  const forbiddenMessage =
+    response.status === 403
+      ? String(
+          (
+            await response
+              .clone()
+              .json()
+              .catch(() => ({}))
+          ).message || "",
+        )
+      : "";
   if (
     response.status === 429 ||
     (response.status === 403 &&
       (response.headers.get("x-ratelimit-remaining") === "0" ||
-        response.headers.has("retry-after") || /rate limit|abuse detection/i.test(forbiddenMessage)))
+        response.headers.has("retry-after") ||
+        /rate limit|abuse detection/i.test(forbiddenMessage)))
   )
     throw new HttpError(
       429,

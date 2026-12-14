@@ -1,6 +1,10 @@
 import { githubPage, HttpError } from "./github.js";
 let nextSearch = 0;
-async function searchCount(query: string, token: string, checkpoint:()=>Promise<void>) {
+async function searchCount(
+  query: string,
+  token: string,
+  checkpoint: () => Promise<void>,
+) {
   // Search has a separate, much smaller quota than core API calls.
   const delay = Math.max(0, nextSearch - Date.now());
   nextSearch = Math.max(nextSearch, Date.now()) + 2200;
@@ -16,7 +20,7 @@ export async function repositoryActivity(
   repo: any,
   login: string,
   token: string,
-  checkpoint:()=>Promise<void> = async()=>{},
+  checkpoint: () => Promise<void> = async () => {},
 ) {
   const unavailable: string[] = [];
   async function measurable(name: string, fn: () => Promise<number | null>) {

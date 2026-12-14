@@ -201,21 +201,50 @@ test("unsupported repositories have visible reasons and publish no partial LOC",
 });
 
 test("activity rate limits preserve completed source analysis for the retry", async () => {
-  const f=fixture(1);const activity=f.source.activity;let limited=true;
-  f.source.activity=async repo=>{if(limited)throw new HttpError(429,'Activity rate limited');return activity(repo);};
-  await assert.rejects(performSync({run:'first',page:1,phase:'discovering'},f.store,f.source),/Activity rate limited/);
-  assert.equal(f.records.get(1).loc,10);
-  limited=false;
-  await performSync({run:'first',page:1,phase:'analyzing'},f.store,f.source);
-  assert.equal(f.analyses(),1);assert.equal(f.progress.analyzed,1);
+  const f = fixture(1);
+  const activity = f.source.activity;
+  let limited = true;
+  f.source.activity = async (repo) => {
+    if (limited) throw new HttpError(429, "Activity rate limited");
+    return activity(repo);
+  };
+  await assert.rejects(
+    performSync(
+      { run: "first", page: 1, phase: "discovering" },
+      f.store,
+      f.source,
+    ),
+    /Activity rate limited/,
+  );
+  assert.equal(f.records.get(1).loc, 10);
+  limited = false;
+  await performSync(
+    { run: "first", page: 1, phase: "analyzing" },
+    f.store,
+    f.source,
+  );
+  assert.equal(f.analyses(), 1);
+  assert.equal(f.progress.analyzed, 1);
 });
 
 test("a default-branch change invalidates source cache even without a new push", async () => {
-  const f=fixture(1);await performSync({run:'first',page:1,phase:'discovering'},f.store,f.source);
-  const repository=f.source.repository;
-  f.source.repository=async id=>({...await repository(id),default_branch:'another-branch'});
-  await performSync({run:'second',page:1,phase:'discovering'},f.store,f.source);
-  assert.equal(f.analyses(),2);
+  const f = fixture(1);
+  await performSync(
+    { run: "first", page: 1, phase: "discovering" },
+    f.store,
+    f.source,
+  );
+  const repository = f.source.repository;
+  f.source.repository = async (id) => ({
+    ...(await repository(id)),
+    default_branch: "another-branch",
+  });
+  await performSync(
+    { run: "second", page: 1, phase: "discovering" },
+    f.store,
+    f.source,
+  );
+  assert.equal(f.analyses(), 2);
 });
 test("repositories becoming private are excluded without deleting presentation choices or cached evidence", async () => {
   const f = fixture(1);

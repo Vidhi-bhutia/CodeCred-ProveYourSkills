@@ -240,6 +240,14 @@ svg {
   font-weight: 600;
   font-size: 14px;
 }
+.sidebar-user > .avatar.initials,
+.health-person > .avatar.initials {
+  display: inline-flex;
+  margin-top: 0;
+}
+.profile-intro > .avatar.initials {
+  display: flex;
+}
 .error {
   background: #fff4ed;
   border: 1px solid #ecd6c9;

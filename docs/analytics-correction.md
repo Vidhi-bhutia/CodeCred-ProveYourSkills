@@ -45,7 +45,11 @@ Automated cases use fixture GitHub responses and an in-memory persistence adapte
 7. Check primary/secondary/muted/brand/tag colors meet 4.5:1 contrast on supported light surfaces and enforce a 12px minimum for explicit text sizes. Desktop/tablet/mobile responsive rules are retained and strengthened. This is not a substitute for visual browser testing.
 8. Render the empty featured state with the add action and the independent dashboard refresh action.
 
-Additional cases cover rate-limit resume, explicit skip reasons and exclusion of repositories becoming private. Existing OAuth readiness, encryption, source exclusion, evidence and similarity tests continue running. Live end-to-end OAuth, production MongoDB worker processing, and browser visual/layout tests require separate verification; no production data or mocked analytics is injected into the application.
+Additional cases cover rate-limit resume, source-cache recovery after activity limits, default-branch cache invalidation, explicit skip reasons and exclusion of repositories becoming private. The full suite passes **23 tests** (20 backend and 3 frontend). Existing OAuth readiness, encryption, source exclusion, evidence and similarity tests continue running.
+
+An isolated headless Chrome pass verified **18 page/dialog layouts** at desktop (1440px), tablet (900px), and mobile (390px) widths with no horizontal overflow or JavaScript exceptions. Dashboard, repository management, profile, settings, landing page, and the featured selector were checked. The selector allowed four new selections, enabled confirmation, trapped keyboard focus, and closed with Escape. Screenshots use a visible synthetic-fixture label; no account data or production database is used. Reports and screenshots are stored in ignored `.qa/`; the repeatable helper is `frontend/tests/browser-qa.mjs`.
+
+Live end-to-end OAuth and production MongoDB worker processing still require separate verification. No production data or mocked analytics is injected into the application.
 
 ## Remaining limits
 
