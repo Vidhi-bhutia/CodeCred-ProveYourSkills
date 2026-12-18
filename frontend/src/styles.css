@@ -3587,3 +3587,323 @@ textarea::placeholder {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Signed-in workspace */
+.app-shell {
+  --border: #cbd6e3;
+  background: #eef2f8;
+  color: #16253a;
+}
+.sidebar {
+  background: #101e34;
+  border-color: #293b55;
+}
+.sidebar nav > a:hover,
+.sidebar-bottom > a:hover {
+  background: #253853;
+}
+.sidebar nav > a.active {
+  background: #e0ebff;
+  color: #184781;
+}
+.sidebar .logo-icon {
+  background: #b9d3ff;
+  color: #102d59;
+}
+.sidebar .workspace-label,
+.sidebar-user span {
+  color: #b2c4dc;
+}
+.sidebar-user {
+  border-color: #344965;
+}
+.app-header {
+  height: 64px;
+}
+.workspace-hero {
+  padding: clamp(20px, 4vw, 40px);
+  margin-bottom: 24px;
+  border-radius: 16px;
+  color: #fff;
+  background: linear-gradient(110deg, #132744, #234c80);
+}
+.app-content .workspace-hero .page-heading {
+  margin: 0;
+}
+.app-content .workspace-hero :is(h1, p) {
+  color: inherit;
+}
+.workspace-hero .page-heading p {
+  color: #deebff;
+}
+.workspace-hero .button.primary {
+  background: #e3eeff;
+  color: #142b4a;
+}
+.workspace-hero .button.primary:hover {
+  background: #fff;
+}
+.workspace-hero :focus-visible {
+  outline-color: #fff;
+}
+.discover-filters {
+  flex-wrap: wrap;
+  display: flex;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #fff;
+}
+.discover-filters .search-input {
+  flex: 1 1 200px;
+}
+.github-results {
+  display: grid;
+  gap: 12px;
+  margin: 28px 0;
+}
+.github-result {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: #fff;
+}
+.github-result img {
+  border-radius: 12px;
+  background: #eef2f8;
+}
+.github-result-identity {
+  overflow-wrap: anywhere;
+}
+.github-result-identity .text-link {
+  color: #215389;
+}
+.github-invite {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.github-invite summary {
+  cursor: pointer;
+  color: #184781;
+  font-weight: 700;
+}
+.github-invite p {
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+.github-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.settings-card .sync-email-setting {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.sync-email-setting input {
+  width: auto;
+  accent-color: #184781;
+}
+.sync-email-setting small {
+  display: block;
+}
+
+/* CodeCred's original forest-and-cream palette */
+.app-shell {
+  --border: #e5e8e1;
+  background: #f8f9f6;
+  color: #17231d;
+}
+.sidebar {
+  background: #fff;
+  border-color: var(--border);
+  color: #17231d;
+}
+.sidebar nav > a,
+.sidebar-bottom > a {
+  color: #53645a;
+}
+.sidebar nav > a:hover,
+.sidebar-bottom > a:hover {
+  background: #f4f7f0;
+}
+.sidebar nav > a.active {
+  background: #edf3e8;
+  color: #214f3e;
+}
+.sidebar .logo-icon {
+  background: #214f3e;
+  color: #fff;
+}
+.sidebar .workspace-label,
+.sidebar-user span {
+  color: #5b6d60;
+}
+.sidebar-user {
+  border-color: #eaeee4;
+}
+.brand-logo-image {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  flex: 0 0 auto;
+  width: 142px;
+  height: 45px;
+  border-radius: 8px;
+}
+.brand-logo-image img {
+  position: absolute;
+  width: 180px;
+  height: 180px;
+  max-width: none;
+  left: -19px;
+  top: -52px;
+  object-fit: contain;
+}
+.sidebar .brand-logo-image {
+  width: 170px;
+  height: 52px;
+}
+.sidebar .brand-logo-image img {
+  width: 215px;
+  height: 215px;
+  left: -23px;
+  top: -62px;
+}
+.calendar-day {
+  position: relative;
+}
+.calendar-day::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%) translateY(3px);
+  width: max-content;
+  max-width: 190px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: #17231d;
+  color: #fff;
+  font-size: 11px;
+  line-height: 1.2;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease;
+}
+.calendar-day:hover::after,
+.calendar-day:focus-visible::after {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+.calendar-day:focus-visible {
+  outline: 2px solid #214f3e;
+  outline-offset: 2px;
+}
+.calendar-day:last-child::after,
+.calendar-day:nth-child(7n)::after {
+  left: auto;
+  right: 0;
+  transform: translateY(3px);
+}
+.calendar-day:last-child:hover::after,
+.calendar-day:last-child:focus-visible::after,
+.calendar-day:nth-child(7n):hover::after,
+.calendar-day:nth-child(7n):focus-visible::after {
+  transform: translateY(0);
+}
+.brand-logo-image img {
+  object-fit: contain;
+}
+.workspace-hero {
+  color: #17231d;
+  background: linear-gradient(110deg, #eaf0e1, #f5f7ef);
+  border: 1px solid #dfe7d4;
+}
+.app-content .workspace-hero :is(h1, p) {
+  color: #17231d;
+}
+.workspace-hero .page-heading p {
+  color: #53645a;
+}
+.workspace-hero .button.primary {
+  background: #214f3e;
+  color: #fff;
+}
+.workspace-hero .button.primary:hover {
+  background: #173e2f;
+}
+.workspace-hero :focus-visible {
+  outline-color: #3f8461;
+}
+
+/* The supplied mark is a wide badge. Keep it in a compact, horizontal brand slot. */
+.logo-icon {
+  width: 44px;
+  height: 27px;
+  margin-right: 9px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: #faf9f4;
+}
+.logo-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sidebar .logo-icon {
+  width: 45px;
+  height: 28px;
+  background: #faf9f4;
+}
+.sidebar .logo {
+  color: #17231d;
+}
+.sidebar .logo-period {
+  color: #53645a;
+}
+.sidebar-user .logout-button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid #dfe4da;
+  border-radius: 7px;
+  color: #214f3e;
+  background: #f4f7f0;
+}
+.sidebar-user .logout-button:hover {
+  color: #fff;
+  background: #214f3e;
+  border-color: #214f3e;
+}
+.profile-actions {
+  flex-wrap: wrap;
+}
+.codecred-profile-link {
+  color: #214f3e;
+}
+.github-email-note {
+  width: 100%;
+  color: #5b6d60;
+  font-size: 12px;
+}
+.landing-nav .logo-icon {
+  width: 45px;
+  height: 28px;
+  background: #faf9f4;
+}
+.brand-logo-image {
+  display: none;
+}

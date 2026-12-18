@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, useLocation, Outlet } from "react-router-dom";
 import {
-  ArrowUpRight,
   ChevronRight,
   Code2,
   Compass,
@@ -9,7 +8,6 @@ import {
   LayoutDashboard,
   LogOut,
   Settings,
-  ShieldCheck,
   Menu,
 } from "lucide-react";
 import { api, send } from "../api";
@@ -44,16 +42,6 @@ export function Shell() {
             </NavLink>
           ))}
         </nav>
-        <div className="sidebar-note">
-          <div className="note-icon">
-            <ShieldCheck size={21} />
-          </div>
-          <strong>Built on proof.</strong>
-          <p>A few great projects say more than a hundred skill claims.</p>
-          <a href="/dashboard#methodology">
-            How we measure <ArrowUpRight size={13} />
-          </a>
-        </div>
         <div className="sidebar-bottom">
           <NavLink to="/settings">
             <Settings size={18} /> Settings & privacy
@@ -67,6 +55,7 @@ export function Shell() {
                   <span>@{user.username}</span>
                 </div>
                 <button
+                  className="logout-button"
                   title="Log out"
                   aria-label="Log out"
                   onClick={async () => {
@@ -122,9 +111,6 @@ export function Shell() {
             </span>
           </div>
           <div className="header-right">
-            <span className="header-message">
-              <span className="status-dot" /> A reputation built on real work
-            </span>
             {user && <Avatar user={user} size={32} />}
           </div>
         </header>
@@ -139,12 +125,6 @@ export function Shell() {
             <Outlet />
           )}
         </main>
-        <div className="app-footer">
-          <span>Made for the work behind the title.</span>
-          <span>
-            <ShieldCheck size={13} /> Evidence you can explain.
-          </span>
-        </div>
       </div>
     </div>
   );

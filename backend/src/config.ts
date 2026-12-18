@@ -18,6 +18,12 @@ export const config = {
     "http://localhost:4000/api/auth/github/callback",
   sessionSecret: process.env.SESSION_SECRET || "",
   encryptionKey: process.env.TOKEN_ENCRYPTION_KEY || "",
+  githubPushSecret: process.env.GITHUB_PUSH_SECRET || "",
+  smtpHost: process.env.SMTP_HOST || "smtp.gmail.com",
+  smtpPort: Number(process.env.SMTP_PORT || 465),
+  smtpUser: process.env.SMTP_USER || "",
+  smtpPassword: process.env.SMTP_APP_PASSWORD || "",
+  mailFrom: process.env.SMTP_FROM || process.env.SMTP_USER || "",
   production: process.env.NODE_ENV === "production",
 };
 export const configured = () =>

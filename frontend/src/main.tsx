@@ -33,6 +33,34 @@ function App() {
     void refresh();
   }, []);
   useEffect(() => {
+    if (!user) return;
+    let active = true;
+    async function checkIdentity() {
+      if (document.hidden) return;
+      try {
+        const latest = await api<User>("/me");
+        if (active)
+          setUser((previous) =>
+            previous?.id === latest.id &&
+            previous.githubLogin !== latest.githubLogin
+              ? {
+                  ...previous,
+                  githubLogin: latest.githubLogin,
+                  username: latest.username,
+                }
+              : previous,
+          );
+      } catch {
+        // Keep the signed-in UI available through a temporary network outage.
+      }
+    }
+    const timer = setInterval(() => void checkIdentity(), 30000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [user?.id]);
+  useEffect(() => {
     if (toast) {
       const t = setTimeout(() => setToast(""), 5000);
       return () => clearTimeout(t);

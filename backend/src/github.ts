@@ -33,7 +33,10 @@ export function decrypt(value: string) {
   cipher.setAuthTag(Buffer.from(tag, "hex"));
   return cipher.update(data, "hex", "utf8") + cipher.final("utf8");
 }
-export async function github<T = any>(path: string, token: string): Promise<T> {
+export async function github<T = any>(
+  path: string,
+  token?: string,
+): Promise<T> {
   return (await githubPage<T>(path, token)).data;
 }
 export function linkPage(link: string | null, relation: string) {
@@ -45,13 +48,13 @@ export function linkPage(link: string | null, relation: string) {
 }
 export async function githubPage<T = any>(
   path: string,
-  token: string,
+  token?: string,
 ): Promise<{ data: T; next: number | null; last: number | null }> {
   if (!path.startsWith("/") || path.startsWith("//"))
     throw new Error("Invalid GitHub API path");
   const response = await fetch(`https://api.github.com${path}`, {
     headers: {
-      Authorization: `Bearer ${token}`,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       Accept: "application/vnd.github+json",
       "X-GitHub-Api-Version": "2022-11-28",
       "User-Agent": "CodeCred",

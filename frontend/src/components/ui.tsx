@@ -16,7 +16,7 @@ export function Logo() {
   return (
     <Link className="logo" to="/">
       <span className="logo-icon">
-        <Code2 size={23} />
+        <img src="/codecred-mark.png" alt="" aria-hidden="true" />
       </span>
       codecred<span className="logo-period">.</span>
     </Link>
@@ -65,6 +65,7 @@ export function Login({
 export function RequireLogin() {
   return (
     <div className="sign-in-state">
+      <Logo />
       <div className="empty-icon">
         <Github size={30} />
       </div>
@@ -88,7 +89,7 @@ export function PageHeading({
   text,
   action,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
   text: string;
   action?: React.ReactNode;
@@ -96,7 +97,7 @@ export function PageHeading({
   return (
     <div className="page-heading">
       <div>
-        <div className="eyebrow">{eyebrow}</div>
+        {eyebrow && <div className="eyebrow">{eyebrow}</div>}
         <h1>{title}</h1>
         <p>{text}</p>
       </div>

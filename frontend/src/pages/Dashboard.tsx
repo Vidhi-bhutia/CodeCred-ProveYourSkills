@@ -4,7 +4,6 @@ import {
   ArrowUpRight,
   ArrowRight,
   Check,
-  CheckCheck,
   ChevronRight,
   Code2,
   FolderGit2,
@@ -32,7 +31,7 @@ import { useAnalytics } from "../useAnalytics";
 import { RefreshCw } from "lucide-react";
 import { DeveloperCard, type Developer } from "./Discover";
 export function Dashboard() {
-  const { user, version, notify, importRepos } = useApp();
+  const { user, version, importRepos } = useApp();
   const {
     stats,
     repositories: allRepos,
@@ -57,59 +56,29 @@ export function Dashboard() {
   if (!user) return <RequireLogin />;
   return (
     <>
-      <PageHeading
-        eyebrow="YOUR DEVELOPER WORKSPACE"
-        title={`Looking good, ${user.displayName.split(" ")[0]}.`}
-        text="Your work, your skills, your story. All in one place."
-        action={
-          <button
-            className="button primary"
-            disabled={
-              refreshing ||
-              ["queued", "running", "waiting"].includes(
-                stats?.sync?.state || "",
-              )
-            }
-            onClick={refreshGitHub}
-          >
-            <RefreshCw size={17} className={refreshing ? "spin" : ""} />
-            {refreshing ? "Queuing?" : "Refresh GitHub Analytics"}
-          </button>
-        }
-      />
+      <div className="workspace-hero">
+        <PageHeading
+          title="Your GitHub overview"
+          text={`@${user.githubLogin}`}
+          action={
+            <button
+              className="button primary"
+              disabled={
+                refreshing ||
+                ["queued", "running", "waiting"].includes(
+                  stats?.sync?.state || "",
+                )
+              }
+              onClick={refreshGitHub}
+            >
+              <RefreshCw size={17} className={refreshing ? "spin" : ""} />
+              {refreshing ? "Queuing…" : "Refresh GitHub Analytics"}
+            </button>
+          }
+        />
+      </div>
       {error && <div className="error">{error}</div>}
       <AnalyticsProgress stats={stats} />
-      <section className="welcome-banner">
-        <div>
-          <span className="pill light">
-            <Sparkles size={13} /> YOUR NEXT CHAPTER
-          </span>
-          <h2>Good code deserves a great identity.</h2>
-          <p>
-            {repos.length
-              ? "Keep building your proof. All eligible public repositories contribute to your technology profile."
-              : "Bring your best work into the spotlight. Start with a project you’re proud of."}
-          </p>
-          <button
-            className="text-link"
-            onClick={() =>
-              notify(
-                "All eligible public repositories contribute to analytics automatically. Featuring a repository only changes what appears on your profile.",
-              )
-            }
-          >
-            What makes a strong profile? <ArrowUpRight size={15} />
-          </button>
-        </div>
-        <div className="banner-art">
-          <div>
-            <Code2 size={39} />
-          </div>
-          <span>
-            <CheckCheck size={14} /> BACKED BY YOUR WORK
-          </span>
-        </div>
-      </section>
       <div className="stat-grid">
         {[
           {

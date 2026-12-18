@@ -16,6 +16,7 @@ export function useAnalytics() {
     let alive = true;
     let timer: ReturnType<typeof setTimeout>;
     const load = async () => {
+      let delay = 30000;
       try {
         const [data, repos] = await Promise.all([
           api<Stats>("/analytics"),
@@ -26,11 +27,14 @@ export function useAnalytics() {
         setRepositories(repos);
         setError("");
         if (["queued", "running", "waiting"].includes(data.sync?.state || ""))
-          timer = setTimeout(load, 4000);
+          delay = 4000;
       } catch (e) {
         if (alive) setError((e as Error).message);
       } finally {
-        if (alive) setLoading(false);
+        if (alive) {
+          setLoading(false);
+          timer = setTimeout(load, delay);
+        }
       }
     };
     void load();

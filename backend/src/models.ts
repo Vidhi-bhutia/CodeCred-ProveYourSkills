@@ -3,6 +3,8 @@ const userSchema = new Schema(
   {
     githubId: { type: String, required: true, unique: true },
     githubLogin: { type: String, required: true },
+    githubCheckedAt: Date,
+    syncEmail: { type: Boolean, default: true },
     token: { type: String, select: false },
     connected: { type: Boolean, default: true },
     username: { type: String, required: true, unique: true, lowercase: true },
@@ -56,6 +58,16 @@ const repositorySchema = new Schema(
     pushedAtGithub: Date,
     analyzedPushedAt: Date,
     analyzedBranch: String,
+    sourceUnsupported: Boolean,
+    analyzedRepoName: String,
+    pushReceivedAt: Date,
+    analyzedPushReceivedAt: Date,
+    listedBranch: String,
+    activityRepoName: String,
+    activityPushedAt: Date,
+    activityBranch: String,
+    reusedRun: String,
+    removedRun: String,
     analysisVersion: Number,
     activity: Schema.Types.Mixed,
     activitySyncedAt: Date,
@@ -72,6 +84,7 @@ const repositorySchema = new Schema(
   { timestamps: true },
 );
 repositorySchema.index({ owner: 1, githubId: 1 }, { unique: true });
+repositorySchema.index({ githubId: 1, eligible: 1 });
 export const Repository = mongoose.model("Repository", repositorySchema);
 const syncJobSchema = new Schema(
   {
@@ -83,6 +96,14 @@ const syncJobSchema = new Schema(
     },
     state: { type: String, default: "queued" },
     phase: { type: String, default: "discovering" },
+    automatic: Boolean,
+    nextCheckAt: Date,
+    pushAt: Date,
+    mailRun: String,
+    mailAt: Date,
+    mailAttempts: Number,
+    mailAnalyzed: Number,
+    mailSkipped: Number,
     run: { type: String, required: true },
     page: { type: Number, default: 1 },
     discovered: { type: Number, default: 0 },
@@ -100,6 +121,8 @@ const syncJobSchema = new Schema(
   { timestamps: true },
 );
 syncJobSchema.index({ state: 1, retryAt: 1, leaseUntil: 1 });
+syncJobSchema.index({ state: 1, nextCheckAt: 1 });
+syncJobSchema.index({ mailAt: 1 });
 export const SyncJob = mongoose.model("SyncJob", syncJobSchema);
 const edgeSchema = new Schema(
   {

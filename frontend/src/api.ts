@@ -40,6 +40,8 @@ export type User = {
   linkedin: string;
   interests: string;
   githubLogin: string;
+  syncEmail?: boolean;
+  syncEmailAvailable?: boolean;
   visibility: "public" | "private";
   discovery: boolean;
   onboarded: boolean;

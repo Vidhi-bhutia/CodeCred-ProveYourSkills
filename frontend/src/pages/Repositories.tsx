@@ -52,12 +52,13 @@ export function Repositories() {
   }
   return (
     <>
-      <PageHeading
-        eyebrow="ACCOUNT EVIDENCE · PERSONAL SHOWCASE"
-        title="Your repositories"
-        text="All eligible repositories power analytics. Feature a few to tell your story."
-        action={<FeatureButton />}
-      />
+      <div className="workspace-hero">
+        <PageHeading
+          title="Your repositories"
+          text="All eligible repositories power analytics. Feature a few to tell your story."
+          action={<FeatureButton />}
+        />
+      </div>
       <div className="info-strip">
         <ShieldCheck size={20} />
         <span>

@@ -106,3 +106,9 @@ The worker uses persisted cursors, unique owner/repository records, renewable le
 ## Account analytics correction
 
 See [docs/analytics-correction.md](docs/analytics-correction.md) for the changed files, additive schema migration, synchronization lifecycle, acceptance coverage and remaining limits.
+
+### GitHub updates and completion email
+
+Connected accounts are checked about every two minutes when the worker is available. Automatic checks reuse unchanged repository analysis. GitHub usernames update on the next check or sign-in. For faster default-branch updates on a repository you administer, set a high-entropy GITHUB_PUSH_SECRET on the server, then add a GitHub push webhook with that secret, JSON content type, and the public API URL ending in /api/github/push. Repositories without a webhook still use periodic checks. Keep the secret within the deployment and repositories you administer.
+
+To enable completion email, turn on 2-Step Verification for the sending Google account, then create an App Password under Google Account → Security → App passwords. Set `SMTP_USER` to the Gmail address and `SMTP_APP_PASSWORD` to the generated 16-character value. The default Gmail SMTP endpoint uses TLS on port 465. Set `SMTP_FROM` if the sender should display a different name. CodeCred uses the account's primary verified GitHub email for delivery and does not retain the address. Users can change their email preference in Settings. Email is queued for initial and manual syncs and automatic runs that changed repository results. Developer invitations open the visitor's own sharing apps with a prefilled message.

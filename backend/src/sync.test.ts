@@ -279,3 +279,25 @@ test("repositories becoming private are excluded without deleting presentation c
   assert.equal(f.records.get(1).loc, 10);
   assert.equal(aggregate([...f.records.values()]).repositoryCount, 0);
 });
+
+test("a default-branch push delivery invalidates source cache even within the same timestamp", async () => {
+  const f = fixture(1);
+  await performSync(
+    { run: "first", page: 1, phase: "discovering" },
+    f.store,
+    f.source,
+  );
+  f.records.get(1).pushReceivedAt = new Date();
+  await performSync(
+    { run: "second", page: 1, phase: "discovering" },
+    f.store,
+    f.source,
+  );
+  assert.equal(f.analyses(), 2);
+  await performSync(
+    { run: "third", page: 1, phase: "discovering" },
+    f.store,
+    f.source,
+  );
+  assert.equal(f.analyses(), 2);
+});

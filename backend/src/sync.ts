@@ -9,8 +9,11 @@ import {
   metadata,
 } from "./github.js";
 import { performSync, type SyncStore } from "./sync-core.js";
+import { deliverSyncEmail } from "./sync-email.js";
+import { config } from "./config.js";
 import { repositoryActivity } from "./activity.js";
 
+const automaticInterval = 2 * 60 * 1000;
 const runningStates = ["queued", "running", "waiting"];
 export async function migrateRepositories(owner: unknown) {
   // Legacy records were explicitly imported for presentation. Keep them featured
@@ -20,33 +23,28 @@ export async function migrateRepositories(owner: unknown) {
     { $set: { featured: true, featuredOrder: 0, eligible: true } },
   );
 }
-export async function enqueueSync(owner: unknown, refresh = false) {
+export async function enqueueSync(
+  owner: unknown,
+  refresh: boolean | "reconnect" = false,
+) {
   await migrateRepositories(owner);
   let job = await SyncJob.findOne({ owner });
   if (job && runningStates.includes(job.state || "")) return job;
-  if (job && !refresh) return job;
-  if (job?.startedAt && Date.now() - job.startedAt.getTime() < 60000)
+  if (
+    job &&
+    (!refresh || (refresh === "reconnect" && job.state === "completed"))
+  )
+    return job;
+  if (
+    refresh !== "reconnect" &&
+    job?.startedAt &&
+    Date.now() - job.startedAt.getTime() < 60000
+  )
     throw new HttpError(
       429,
       "Analytics were refreshed recently. Please wait one minute.",
     );
-  const update = {
-    state: "queued",
-    phase: "discovering",
-    run: randomUUID(),
-    page: 1,
-    discovered: 0,
-    analyzed: 0,
-    skipped: 0,
-    processed: 0,
-    error: null,
-    retryAt: new Date(),
-    lease: null,
-    leaseUntil: new Date(0),
-    attempts: 0,
-    startedAt: new Date(),
-    completedAt: null,
-  };
+  const update = newRun(false);
   if (!job) {
     try {
       return await SyncJob.create({ owner, ...update });
@@ -60,6 +58,28 @@ export async function enqueueSync(owner: unknown, refresh = false) {
     { $set: update },
     { new: true },
   );
+}
+function newRun(automatic: boolean) {
+  const now = new Date();
+  return {
+    automatic,
+    state: "queued",
+    phase: "discovering",
+    run: randomUUID(),
+    page: 1,
+    discovered: 0,
+    analyzed: 0,
+    skipped: 0,
+    processed: 0,
+    error: null,
+    retryAt: now,
+    lease: null,
+    leaseUntil: new Date(0),
+    attempts: 0,
+    startedAt: now,
+    completedAt: null,
+    nextCheckAt: null,
+  };
 }
 export async function syncStatus(owner: unknown) {
   const job = await SyncJob.findOne({ owner }).lean();
@@ -110,12 +130,64 @@ async function runJob(job: any) {
     if (!user?.connected || !user.token)
       throw new HttpError(409, "Reconnect GitHub to synchronize analytics.");
     const token = decrypt(user.token);
+    if (job.phase === "discovering" && job.page === 1) {
+      const identity = await github("/user", token);
+      await checkpoint();
+      if (String(identity.id) !== user.githubId)
+        throw new HttpError(
+          401,
+          "Reconnect the GitHub account linked to CodeCred.",
+        );
+      await User.updateOne(
+        { _id: user._id, connected: true },
+        {
+          $set: { githubLogin: identity.login, githubCheckedAt: new Date() },
+        },
+      );
+      user.githubLogin = identity.login;
+    }
     const store: SyncStore = {
       checkpoint,
       progress: async (patch) => {
+        if (patch.state === "completed") {
+          patch.nextCheckAt = new Date(Date.now() + automaticInterval);
+          const changed =
+            !job.automatic ||
+            (await Repository.exists({
+              owner: job.owner,
+              $or: [
+                {
+                  seenRun: job.run,
+                  processedRun: job.run,
+                  reusedRun: { $ne: job.run },
+                },
+                { removedRun: job.run },
+              ],
+            }));
+          if (changed && user.syncEmail) {
+            Object.assign(patch, {
+              mailRun: job.run,
+              mailAt: new Date(),
+              mailAttempts: 0,
+              mailAnalyzed: patch.analyzed,
+              mailSkipped: patch.skipped,
+            });
+          }
+        }
         const result = await SyncJob.updateOne(filter, { $set: patch });
         if (!result.matchedCount)
           throw new HttpError(409, "Synchronization was cancelled.");
+        if (patch.state === "completed") {
+          await SyncJob.updateOne(
+            {
+              _id: job._id,
+              run: job.run,
+              state: "completed",
+              pushAt: { $gt: job.startedAt },
+            },
+            { $min: { nextCheckAt: new Date() } },
+          );
+        }
       },
       discover: async (repos, run) => {
         await checkpoint();
@@ -125,7 +197,12 @@ async function runJob(job: any) {
               updateOne: {
                 filter: { owner: job.owner, githubId: repo.id },
                 update: {
-                  $set: { ...metadata(repo), eligible: true, seenRun: run },
+                  $set: {
+                    ...metadata(repo),
+                    eligible: true,
+                    seenRun: run,
+                    listedBranch: repo.default_branch,
+                  },
                   $setOnInsert: {
                     featured: false,
                     pinned: false,
@@ -141,16 +218,62 @@ async function runJob(job: any) {
       finishDiscovery: async (run) => {
         await checkpoint();
         await Repository.updateMany(
-          { owner: job.owner, seenRun: { $ne: run } },
+          { owner: job.owner, seenRun: { $ne: run }, eligible: { $ne: false } },
           {
             $set: {
               eligible: false,
+              removedRun: run,
               status: "skipped",
               error:
                 "No longer returned by the authorized public repository listing (removed, private, or access changed).",
             },
           },
         );
+        if (job.automatic) {
+          await Repository.updateMany(
+            {
+              owner: job.owner,
+              seenRun: run,
+              eligible: true,
+
+              pushedAtGithub: { $type: "date" },
+              listedBranch: { $type: "string" },
+              $expr: {
+                $and: [
+                  { $eq: ["$pushedAtGithub", "$analyzedPushedAt"] },
+                  { $eq: ["$listedBranch", "$analyzedBranch"] },
+                  {
+                    $lte: [
+                      { $ifNull: ["$pushReceivedAt", new Date(0)] },
+                      { $ifNull: ["$analyzedPushReceivedAt", new Date(0)] },
+                    ],
+                  },
+                  {
+                    $or: [
+                      {
+                        $and: [
+                          { $eq: ["$status", "ready"] },
+                          { $eq: ["$analysisVersion", 1] },
+                          { $eq: ["$fullName", "$activityRepoName"] },
+                          { $eq: ["$pushedAtGithub", "$activityPushedAt"] },
+                          { $eq: ["$listedBranch", "$activityBranch"] },
+                        ],
+                      },
+                      {
+                        $and: [
+                          { $eq: ["$status", "skipped"] },
+                          { $eq: ["$sourceUnsupported", true] },
+                          { $eq: ["$fullName", "$analyzedRepoName"] },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+            },
+            { $set: { processedRun: run, reusedRun: run } },
+          );
+        }
       },
       next: async (run, limit) =>
         Repository.find({
@@ -218,6 +341,12 @@ async function runJob(job: any) {
           http?.retryAt ||
           new Date(Date.now() + Math.min(3600000, 60000 * 2 ** job.attempts)),
         leaseUntil: new Date(0),
+        ...(job.automatic &&
+        !retry &&
+        http?.status !== 401 &&
+        http?.status !== 409
+          ? { nextCheckAt: new Date(Date.now() + 15 * 60000) }
+          : {}),
       },
       $inc: { attempts: 1 },
     });
@@ -249,14 +378,61 @@ export function startSyncWorker() {
         },
         { new: true, sort: { updatedAt: 1 } },
       );
-      if (job) await runJob(job);
+      if (job) {
+        await runJob(job);
+      } else {
+        const due = await SyncJob.findOne({
+          $or: [
+            {
+              state: "completed",
+              $or: [
+                { nextCheckAt: { $lte: now } },
+                { nextCheckAt: { $exists: false } },
+              ],
+            },
+            {
+              state: "error",
+              automatic: true,
+              nextCheckAt: { $type: "date", $lte: now },
+            },
+          ],
+        }).sort({ nextCheckAt: 1 });
+        if (due) {
+          const connected = await User.exists({
+            _id: due.owner,
+            connected: true,
+          });
+          await SyncJob.updateOne(
+            { _id: due._id, run: due.run, state: due.state },
+            connected
+              ? { $set: newRun(true) }
+              : { $set: { state: "cancelled" } },
+          );
+        }
+      }
     } catch {
       console.error("Analytics worker unavailable; will retry.");
     } finally {
       busy = false;
     }
   };
-  const timer = setInterval(() => void tick(), 2000);
+  let delivering = false;
+  const deliver = async () => {
+    if (stopped || delivering || !config.smtpUser || !config.smtpPassword)
+      return;
+    delivering = true;
+    try {
+      await deliverSyncEmail();
+    } catch {
+      console.error("Sync email worker unavailable; will retry.");
+    } finally {
+      delivering = false;
+    }
+  };
+  const timer = setInterval(() => {
+    void tick();
+    void deliver();
+  }, 2000);
   void tick();
   return () => {
     stopped = true;

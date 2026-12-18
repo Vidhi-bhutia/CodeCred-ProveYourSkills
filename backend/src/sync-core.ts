@@ -29,8 +29,11 @@ export function featurePatch(featured: boolean, order = 0) {
 }
 export function canReuseAnalysis(record: any, repo: any) {
   return (
-    record.status === "ready" &&
+    (record.status === "ready" || record.sourceUnsupported === true) &&
     record.analysisVersion === 1 &&
+    (!record.pushReceivedAt ||
+      record.pushReceivedAt.getTime() <=
+        (record.analyzedPushReceivedAt?.getTime() ?? 0)) &&
     record.analyzedBranch === repo.default_branch &&
     record.analyzedPushedAt &&
     repo.pushed_at &&
@@ -82,13 +85,22 @@ export async function performSync(
       }
       let evidence: Record<string, unknown> = {};
       try {
-        if (!canReuseAnalysis(record, repo))
-          evidence = await source.analyze(repo, store.checkpoint);
+        const reusable = canReuseAnalysis(record, repo);
+        if (reusable && record.sourceUnsupported) {
+          await store.save(record._id, { processedRun: job.run });
+          return;
+        }
+        if (!reusable) evidence = await source.analyze(repo, store.checkpoint);
       } catch (error) {
         if (!(error instanceof HttpError) || error.status !== 422) throw error;
         await store.save(record._id, {
           status: "skipped",
           error: error.message,
+          sourceUnsupported: true,
+          analyzedBranch: repo.default_branch,
+          analyzedPushedAt: repo.pushed_at,
+          analyzedRepoName: repo.full_name,
+          analyzedPushReceivedAt: record.pushReceivedAt,
           processedRun: job.run,
         });
         return;
@@ -99,10 +111,12 @@ export async function performSync(
         ...evidence,
         eligible: true,
         status: "ready",
+        sourceUnsupported: false,
         error: null,
         analysisVersion: 1,
         analyzedPushedAt: repo.pushed_at,
         analyzedBranch: repo.default_branch,
+        analyzedPushReceivedAt: record.pushReceivedAt,
         syncedAt: new Date(),
       });
       const activity = await source.activity(repo);
@@ -117,6 +131,9 @@ export async function performSync(
         analyzedBranch: repo.default_branch,
         syncedAt: new Date(),
         activity,
+        activityRepoName: repo.full_name,
+        activityPushedAt: repo.pushed_at,
+        activityBranch: repo.default_branch,
         activitySyncedAt: new Date(),
         processedRun: job.run,
       });
@@ -133,6 +150,10 @@ export async function performSync(
         status: "skipped",
         error: error.message,
         processedRun: job.run,
+        sourceUnsupported: false,
+        ...(record.status === "skipped" && record.error === error.message
+          ? { reusedRun: job.run }
+          : {}),
         ...(error.status === 404 ? { eligible: false } : {}),
       });
     }

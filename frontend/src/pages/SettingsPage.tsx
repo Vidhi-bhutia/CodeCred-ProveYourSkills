@@ -17,7 +17,7 @@ export function SettingsPage({ onboarding = false }: { onboarding?: boolean }) {
     if (user)
       setForm({
         displayName: user.displayName,
-        username: user.username,
+        syncEmail: user.syncEmail ?? true,
         bio: user.bio || "",
         location: user.location || "",
         website: user.website || "",
@@ -27,7 +27,7 @@ export function SettingsPage({ onboarding = false }: { onboarding?: boolean }) {
         visibility: user.visibility,
         discovery: user.discovery,
       });
-  }, [user]);
+  }, [user?.id]);
   if (!user) return <RequireLogin />;
   if (!form) return null;
   const field = (key: string) => ({
@@ -98,15 +98,24 @@ export function SettingsPage({ onboarding = false }: { onboarding?: boolean }) {
               <input required maxLength={70} {...field("displayName")} />
             </label>
             <label>
-              CodeCred username
+              GitHub username
+              <input readOnly value={user.githubLogin} />
+              <small>Change your username on GitHub to update it here.</small>
+            </label>
+            <label className="full-width sync-email-setting">
               <input
-                required
-                minLength={3}
-                maxLength={39}
-                pattern="[a-z0-9]+(-[a-z0-9]+)*"
-                {...field("username")}
+                type="checkbox"
+                checked={form.syncEmail}
+                onChange={(e) =>
+                  setForm({ ...form, syncEmail: e.target.checked })
+                }
               />
-              <small>Lowercase letters, numbers and hyphens.</small>
+              <span>
+                Email me when repository sync finishes
+                {!user.syncEmailAvailable && (
+                  <small>Email delivery is awaiting server setup.</small>
+                )}
+              </span>
             </label>
             <label className="full-width">
               A little about you

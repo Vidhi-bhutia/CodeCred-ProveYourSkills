@@ -51,10 +51,21 @@ export function ContributionActivity({ stats }: { stats: Stats | null }) {
           >
             {days.map((day) => {
               const count = stats?.dailyCommits[day] || 0;
+              const readableDate = new Date(
+                `${day}T00:00:00Z`,
+              ).toLocaleDateString(undefined, {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+                timeZone: "UTC",
+              });
               return (
                 <span
                   key={day}
-                  title={`${day}: ${count} commits`}
+                  title={`${readableDate}: ${count} commit${count === 1 ? "" : "s"}`}
+                  aria-label={`${readableDate}: ${count} commit${count === 1 ? "" : "s"}`}
+                  data-tooltip={`${readableDate} · ${count} commit${count === 1 ? "" : "s"}`}
+                  tabIndex={0}
                   className={`calendar-day level-${count === 0 ? 0 : count < 3 ? 1 : count < 6 ? 2 : 3}`}
                 />
               );

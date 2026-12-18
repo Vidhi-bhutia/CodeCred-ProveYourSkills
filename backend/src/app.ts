@@ -1,5 +1,10 @@
+import { githubPush } from "./github-push.js";
 import { repositoryRoutes } from "./repository-routes.js";
 import { enqueueSync, migrateRepositories } from "./sync.js";
+import {
+  deliverProfileDownloadEmail,
+  sendSmtpMail,
+} from "./sync-email.js";
 import express from "express";
 import session from "express-session";
 import MongoStore from "connect-mongo";
@@ -12,11 +17,7 @@ import { z } from "zod";
 import { config, configured } from "./config.js";
 import { User, Repository, Edge, ProfileView, SyncJob } from "./models.js";
 import { aggregate, badges, similarity } from "./analytics.js";
-import {
-  HttpError,
-  github,
-  encrypt,
-} from "./github.js";
+import { HttpError, github, encrypt, decrypt } from "./github.js";
 declare module "express-session" {
   interface SessionData {
     userId?: string;
@@ -27,11 +28,7 @@ declare module "express-session" {
 export const app = express();
 app.disable("x-powered-by");
 if (config.production) app.set("trust proxy", 1);
-app.use(
-  helmet(),
-  cors({ origin: config.frontend, credentials: true }),
-  express.json({ limit: "32kb" }),
-);
+app.use(helmet(), cors({ origin: config.frontend, credentials: true }));
 app.use(
   "/api",
   rateLimit({
@@ -41,6 +38,12 @@ app.use(
     legacyHeaders: false,
   }),
 );
+app.post(
+  "/api/github/push",
+  express.raw({ type: "application/json", limit: "2mb", inflate: false }),
+  githubPush,
+);
+app.use(express.json({ limit: "32kb" }));
 app.get("/api/health", (_req, res) =>
   res.json({
     ok: true,
@@ -99,10 +102,17 @@ async function current(req: express.Request) {
   if (!user) throw new HttpError(401, "Sign in with GitHub to continue.");
   return user;
 }
+function accountUser(user: any) {
+  return {
+    ...publicUser(user),
+    syncEmail: user.syncEmail,
+    syncEmailAvailable: Boolean(config.smtpUser && config.smtpPassword),
+  };
+}
 function publicUser(u: any) {
   return {
     id: String(u._id),
-    username: u.username,
+    username: u.githubLogin,
     displayName: u.displayName,
     avatar: u.avatar,
     bio: u.bio,
@@ -179,6 +189,7 @@ app.get("/api/auth/github/callback", async (req, res) => {
       {
         $set: {
           githubLogin: gh.login,
+          githubCheckedAt: new Date(),
           token: encrypt(data.access_token),
           connected: true,
         },
@@ -198,7 +209,7 @@ app.get("/api/auth/github/callback", async (req, res) => {
     await new Promise<void>((resolve, reject) =>
       req.session.save((e) => (e ? reject(e) : resolve())),
     );
-    await enqueueSync(user._id, true).catch(() =>
+    await enqueueSync(user._id, "reconnect").catch(() =>
       console.warn(
         "Analytics refresh could not be queued; retry from the dashboard.",
       ),
@@ -213,7 +224,7 @@ app.get("/api/auth/github/callback", async (req, res) => {
 app.get("/api/me", async (req, res) => {
   const user = await current(req);
   if (user.connected) await enqueueSync(user._id);
-  res.json(publicUser(user));
+  res.json(accountUser(user));
 });
 app.post("/api/auth/logout", async (req, res) => {
   await current(req);
@@ -234,13 +245,7 @@ const safeUrl = z.union([
 ]);
 const profileSchema = z.object({
   displayName: z.string().trim().min(1).max(70),
-  username: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .min(3)
-    .max(39)
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  syncEmail: z.boolean().optional(),
   bio: z.string().max(280),
   location: z.string().max(100),
   portfolio: safeUrl,
@@ -286,7 +291,13 @@ app.delete("/api/me", async (req, res) => {
 });
 app.use("/api", repositoryRoutes);
 async function visibleProfile(username: string, viewer?: string) {
-  const user = await User.findOne({ username });
+  const login = username.toLowerCase();
+  const user =
+    (/^[a-z0-9-]{1,39}$/.test(login)
+      ? await User.findOne({
+          githubLogin: new RegExp("^" + login + "$", "i"),
+        }).sort({ githubCheckedAt: -1 })
+      : null) ?? (await User.findOne({ username: login }));
   if (!user || (user.visibility !== "public" && String(user._id) !== viewer))
     throw new HttpError(404, "Profile not found or private.");
   return user;
@@ -328,6 +339,20 @@ app.get("/api/profiles/:username", async (req, res) => {
     isFollowing: !!isFollowing,
     hasKudos: !!hasKudos,
   });
+});
+app.post("/api/profiles/:username/download", async (req, res) => {
+  const viewer = await current(req);
+  const profile = await visibleProfile(
+    String(req.params.username),
+    String(viewer._id),
+  );
+  if (String(profile._id) === String(viewer._id)) {
+    const emailProfile = await User.findById(profile._id).select("+token");
+    void deliverProfileDownloadEmail(emailProfile).catch(() =>
+      console.warn("Profile download email could not be sent."),
+    );
+  }
+  res.json({ ok: true });
 });
 app.post("/api/profiles/:username/view", async (req, res) => {
   const user = await visibleProfile(
@@ -385,8 +410,109 @@ app.put("/api/profiles/:username/:kind", async (req, res) => {
   else await Edge.deleteOne({ from: from._id, to: to._id, kind });
   res.json({ ok: true });
 });
+app.get(
+  "/api/discover/github",
+  rateLimit({ windowMs: 60000, limit: 12 }),
+  async (req, res) => {
+    const query = z
+      .string()
+      .trim()
+      .transform((value) => value.replace(/^@/, ""))
+      .pipe(z.string().min(1).max(80))
+      .parse(req.query.q);
+    const me = req.session.userId
+      ? await User.findById(req.session.userId).select("+token")
+      : null;
+    const token = me?.connected && me.token ? decrypt(me.token) : undefined;
+    let matches: any[] = [];
+    if (/^[a-z\d-]{1,39}$/i.test(query)) {
+      try {
+        matches = [await github("/users/" + encodeURIComponent(query), token)];
+      } catch (error) {
+        if (!(error instanceof HttpError) || error.status !== 404) throw error;
+      }
+    }
+    if (!matches.length) {
+      const terms = query.replace(/[^\p{L}\p{N} -]/gu, " ").trim();
+      if (terms) {
+        const result = await github(
+          "/search/users?" +
+            new URLSearchParams({
+              q: terms + " in:login,name type:user",
+              per_page: "6",
+            }),
+          token,
+        );
+        matches = result.items;
+      }
+    }
+    // Hide duplicate public results without revealing private memberships.
+    const members = await User.find({
+      visibility: "public",
+      discovery: true,
+      githubId: { $in: matches.map((match) => String(match.id)) },
+    })
+      .select("githubId")
+      .lean();
+    const registered = new Set(members.map((member) => member.githubId));
+    res.json(
+      matches
+        .filter(
+          (match) => match.type === "User" && !registered.has(String(match.id)),
+        )
+        .map((match) => ({
+          id: match.id,
+          login: match.login,
+          name: match.name || match.login,
+          avatar: match.avatar_url,
+          hasPublicEmail: Boolean(match.email),
+        })),
+    );
+  },
+);
+app.post(
+  "/api/discover/github/invite",
+  rateLimit({ windowMs: 60000, limit: 5 }),
+  async (req, res) => {
+    const inviter = await current(req);
+    const login = z
+      .string()
+      .trim()
+      .regex(/^[a-z\d-]{1,39}$/i)
+      .parse(req.body.login);
+    const target = await github<{
+      login: string;
+      name?: string;
+      email?: string | null;
+    }>("/users/" + encodeURIComponent(login));
+    if (!target.email)
+      throw new HttpError(
+        422,
+        "This GitHub account does not publish a public email address. Use the share or email-draft options instead.",
+      );
+    if (!config.smtpUser || !config.smtpPassword)
+      throw new HttpError(503, "Direct email is not configured on this CodeCred server.");
+    await sendSmtpMail(
+      target.email,
+      `${inviter.displayName} invited you to CodeCred`,
+      [
+        `Hi ${target.name || target.login},`,
+        `${inviter.displayName} thinks your public GitHub work belongs on CodeCred, a developer profile built from repository evidence.`,
+        `Explore CodeCred: ${new URL("/", config.frontend)}`,
+      ].join("\n\n"),
+    );
+    res.json({ ok: true });
+  },
+);
 app.get("/api/discover", async (req, res) => {
-  const q = z.string().max(80).default("").parse(req.query.q).toLowerCase();
+  const q = z
+    .string()
+    .max(80)
+    .default("")
+    .parse(req.query.q)
+    .trim()
+    .replace(/^@/, "")
+    .toLowerCase();
   const skill = z
     .string()
     .max(40)
@@ -400,7 +526,21 @@ app.get("/api/discover", async (req, res) => {
     me?.visibility === "public" && me.discovery
       ? aggregate(await Repository.find({ owner: me._id }))
       : null;
+  const search = q
+    ? new RegExp(
+        q
+          .split("")
+          .map((character) =>
+            /[a-z0-9 -]/i.test(character) ? character : "\\" + character,
+          )
+          .join(""),
+        "i",
+      )
+    : null;
   const users = await User.find({
+    ...(search
+      ? { $or: [{ githubLogin: search }, { displayName: search }] }
+      : {}),
     visibility: "public",
     discovery: true,
     ...(me ? { _id: { $ne: me._id } } : {}),
@@ -409,8 +549,6 @@ app.get("/api/discover", async (req, res) => {
     .limit(200);
   const output = [];
   for (const user of users) {
-    if (q && !`${user.username} ${user.displayName}`.toLowerCase().includes(q))
-      continue;
     const stats = aggregate(await Repository.find({ owner: user._id }));
     if (skill && !stats.tags.some((t) => t.toLowerCase().includes(skill)))
       continue;
