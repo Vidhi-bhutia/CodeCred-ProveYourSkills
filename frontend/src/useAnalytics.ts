@@ -49,7 +49,7 @@ export function useAnalytics() {
       await api("/analytics/refresh", send("POST"));
       changed();
       notify(
-        "GitHub analytics refresh queued. Your featured choices stay unchanged.",
+        "GitHub refresh queued. Changed repositories will update, while cached evidence is reused for unchanged repositories. Your featured selections stay in place.",
       );
     } catch (e) {
       notify((e as Error).message);
