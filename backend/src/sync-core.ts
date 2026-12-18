@@ -41,6 +41,18 @@ export function canReuseAnalysis(record: any, repo: any) {
       new Date(repo.pushed_at).getTime()
   );
 }
+export function canReuseActivity(record: any, repo: any) {
+  return (
+    canReuseAnalysis(record, repo) &&
+    record.activitySyncedAt &&
+    record.activityRepoName === repo.full_name &&
+    record.activityBranch === repo.default_branch &&
+    record.activityPushedAt &&
+    repo.pushed_at &&
+    new Date(record.activityPushedAt).getTime() ===
+      new Date(repo.pushed_at).getTime()
+  );
+}
 // The cursor and every completed repository are persisted independently. A retry
 // repeats only the unfinished work; all writes use stable owner/GitHub identities.
 export async function performSync(
@@ -87,6 +99,10 @@ export async function performSync(
       try {
         const reusable = canReuseAnalysis(record, repo);
         if (reusable && record.sourceUnsupported) {
+          await store.save(record._id, { processedRun: job.run });
+          return;
+        }
+        if (reusable && canReuseActivity(record, repo)) {
           await store.save(record._id, { processedRun: job.run });
           return;
         }

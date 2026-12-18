@@ -29,12 +29,10 @@ type GitHubDeveloper = {
   login: string;
   name: string;
   avatar: string;
-  hasPublicEmail: boolean;
 };
 
 function GitHubResult({ developer }: { developer: GitHubDeveloper }) {
-  const { notify, user } = useApp();
-  const [sending, setSending] = useState(false);
+  const { notify } = useApp();
   const site = new URL("/", window.location.origin).href;
   const subject = "Try CodeCred";
   const message =
@@ -56,21 +54,6 @@ function GitHubResult({ developer }: { developer: GitHubDeveloper }) {
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "AbortError"))
         await copyInvite();
-    }
-  }
-  async function sendDirectInvite() {
-    if (!user) {
-      notify("Sign in with GitHub to send a direct invitation.");
-      return;
-    }
-    setSending(true);
-    try {
-      await api("/discover/github/invite", send("POST", { login: developer.login }));
-      notify("Invitation sent to the public GitHub email address.");
-    } catch (error) {
-      notify((error as Error).message);
-    } finally {
-      setSending(false);
     }
   }
   return (
@@ -103,27 +86,17 @@ function GitHubResult({ developer }: { developer: GitHubDeveloper }) {
           >
             <Copy size={15} /> Copy invite
           </button>
-          {developer.hasPublicEmail ? (
-            <button
-              className="button secondary small"
-              disabled={sending}
-              onClick={() => void sendDirectInvite()}
-            >
-              <Mail size={15} /> {sending ? "Sending…" : "Email directly"}
-            </button>
-          ) : (
-            <a
-              className="button secondary small"
-              href={
-                "mailto:?subject=" +
-                encodeURIComponent(subject) +
-                "&body=" +
-                encodeURIComponent(message)
-              }
-            >
-              <Mail size={15} /> Email draft
-            </a>
-          )}
+          <a
+            className="button secondary small"
+            href={
+              "mailto:?subject=" +
+              encodeURIComponent(subject) +
+              "&body=" +
+              encodeURIComponent(message)
+            }
+          >
+            <Mail size={15} /> Email draft
+          </a>
           <button
             className="button secondary small"
             onClick={() => void copyInvite(site)}
@@ -138,11 +111,6 @@ function GitHubResult({ developer }: { developer: GitHubDeveloper }) {
           >
             WhatsApp
           </a>
-          <small className="github-email-note">
-            {developer.hasPublicEmail
-              ? "Public GitHub email available"
-              : "GitHub has not published an email for this account"}
-          </small>
           {typeof navigator.share === "function" && (
             <button
               className="button secondary small"

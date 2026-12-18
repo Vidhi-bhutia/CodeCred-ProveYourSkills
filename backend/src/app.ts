@@ -1,10 +1,7 @@
 import { githubPush } from "./github-push.js";
 import { repositoryRoutes } from "./repository-routes.js";
 import { enqueueSync, migrateRepositories } from "./sync.js";
-import {
-  deliverProfileDownloadEmail,
-  sendSmtpMail,
-} from "./sync-email.js";
+import { deliverProfileDownloadEmail } from "./sync-email.js";
 import express from "express";
 import session from "express-session";
 import MongoStore from "connect-mongo";
@@ -465,43 +462,8 @@ app.get(
           login: match.login,
           name: match.name || match.login,
           avatar: match.avatar_url,
-          hasPublicEmail: Boolean(match.email),
         })),
     );
-  },
-);
-app.post(
-  "/api/discover/github/invite",
-  rateLimit({ windowMs: 60000, limit: 5 }),
-  async (req, res) => {
-    const inviter = await current(req);
-    const login = z
-      .string()
-      .trim()
-      .regex(/^[a-z\d-]{1,39}$/i)
-      .parse(req.body.login);
-    const target = await github<{
-      login: string;
-      name?: string;
-      email?: string | null;
-    }>("/users/" + encodeURIComponent(login));
-    if (!target.email)
-      throw new HttpError(
-        422,
-        "This GitHub account does not publish a public email address. Use the share or email-draft options instead.",
-      );
-    if (!config.smtpUser || !config.smtpPassword)
-      throw new HttpError(503, "Direct email is not configured on this CodeCred server.");
-    await sendSmtpMail(
-      target.email,
-      `${inviter.displayName} invited you to CodeCred`,
-      [
-        `Hi ${target.name || target.login},`,
-        `${inviter.displayName} thinks your public GitHub work belongs on CodeCred, a developer profile built from repository evidence.`,
-        `Explore CodeCred: ${new URL("/", config.frontend)}`,
-      ].join("\n\n"),
-    );
-    res.json({ ok: true });
   },
 );
 app.get("/api/discover", async (req, res) => {

@@ -68,7 +68,10 @@ export function aggregate(repos: EvidenceRepo[]) {
     "closedIssues",
     "contributors",
   ] as const;
-  const activity = {} as Record<(typeof activityMetrics)[number], number | null>;
+  const activity = {} as Record<
+    (typeof activityMetrics)[number],
+    number | null
+  >;
   const coverage: Record<string, number> = {};
   for (const metric of activityMetrics) {
     const verified = repos.filter(
@@ -131,19 +134,19 @@ export function badges(stats: ReturnType<typeof aggregate>) {
   const result = [];
   if (stats.analyzedCount)
     result.push({
-      name: "First proof",
-      reason: "Your first public repository was successfully analyzed.",
+      name: "Analyzed foundation",
+      reason: `${stats.analyzedCount} public ${stats.analyzedCount === 1 ? "repository" : "repositories"} contributed verified source evidence.`,
     });
   if (stats.languages.filter((l) => l.loc >= 100).length >= 3)
     result.push({
-      name: "Polyglot",
+      name: "Multi-language evidence",
       reason:
-        "At least 100 source lines in each of three languages across eligible public repositories.",
+        "Three or more languages each have at least 100 analyzed source lines.",
     });
   if (stats.analyzedCount >= 5)
     result.push({
-      name: "Project builder",
-      reason: "Five public repositories successfully analyzed.",
+      name: "Shipping footprint",
+      reason: `${stats.analyzedCount} public repositories have been successfully analyzed.`,
     });
   return result;
 }

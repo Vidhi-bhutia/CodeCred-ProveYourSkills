@@ -41,7 +41,7 @@ test("badges require analyzed evidence", () => {
   assert.equal(
     badges(aggregate([{ status: "ready", languages: { Python: 100 } }]))[0]
       .name,
-    "First proof",
+    "Analyzed foundation",
   );
 });
 test("similarity compares distribution rather than total LOC", () => {
