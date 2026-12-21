@@ -15,6 +15,11 @@ import { config, configured } from "./config.js";
 import { User, Repository, Edge, ProfileView, SyncJob } from "./models.js";
 import { aggregate, badges, similarity } from "./analytics.js";
 import { HttpError, github, encrypt, decrypt } from "./github.js";
+
+// Helmet's ESM declaration is resolved differently by some deployment
+// TypeScript versions, even though the runtime export is the middleware
+// factory. Keep the runtime import unchanged and make that contract explicit.
+const helmetMiddleware = helmet as unknown as () => express.RequestHandler;
 declare module "express-session" {
   interface SessionData {
     userId?: string;
@@ -25,7 +30,7 @@ declare module "express-session" {
 export const app = express();
 app.disable("x-powered-by");
 if (config.production) app.set("trust proxy", 1);
-app.use(helmet(), cors({ origin: config.frontend, credentials: true }));
+app.use(helmetMiddleware(), cors({ origin: config.frontend, credentials: true }));
 app.use(
   "/api",
   rateLimit({
