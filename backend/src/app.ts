@@ -1,6 +1,6 @@
 import { githubPush } from "./github-push.js";
 import { repositoryRoutes } from "./repository-routes.js";
-import { enqueueSync, migrateRepositories } from "./sync.js";
+import { enqueueSync, migrateRepositories, startSyncWorker } from "./sync.js";
 import { deliverProfileDownloadEmail } from "./sync-email.js";
 import express from "express";
 import session from "express-session";
@@ -37,6 +37,7 @@ if (config.production) app.set("trust proxy", 1);
 // `server.ts` performs this connection for the long-running local server, but
 // Vercel invokes this module directly as a serverless function.
 let databaseConnection: Promise<typeof mongoose> | undefined;
+let stopSyncWorker: (() => void) | undefined;
 app.use(async (_req, _res, next) => {
   if (configured() && mongoose.connection.readyState !== 1) {
     databaseConnection ??= mongoose.connect(config.mongo, {
@@ -49,6 +50,7 @@ app.use(async (_req, _res, next) => {
       return next(error);
     }
   }
+  if (configured() && !stopSyncWorker) stopSyncWorker = startSyncWorker();
   next();
 });
 app.use(helmetMiddleware(), cors({ origin: config.frontend, credentials: true }));
