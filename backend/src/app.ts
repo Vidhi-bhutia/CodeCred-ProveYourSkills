@@ -111,7 +111,9 @@ if (configured())
         cookie: {
           httpOnly: true,
           secure: config.production,
-          sameSite: "lax",
+          // The frontend and API use different Vercel domains, so the
+          // browser requires a cross-site cookie for authenticated API calls.
+          sameSite: config.production ? "none" : "lax",
           maxAge: 7 * 86400000,
         },
       });
