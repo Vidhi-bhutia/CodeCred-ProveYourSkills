@@ -28,6 +28,9 @@ declare module "express-session" {
   }
 }
 export const app = express();
+// Vercel's Node.js runtime requires the serverless entrypoint to expose the
+// request handler as the default export.
+export default app;
 app.disable("x-powered-by");
 if (config.production) app.set("trust proxy", 1);
 app.use(helmetMiddleware(), cors({ origin: config.frontend, credentials: true }));
