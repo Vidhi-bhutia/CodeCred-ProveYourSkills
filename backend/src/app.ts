@@ -33,6 +33,24 @@ export const app = express();
 export default app;
 app.disable("x-powered-by");
 if (config.production) app.set("trust proxy", 1);
+
+// `server.ts` performs this connection for the long-running local server, but
+// Vercel invokes this module directly as a serverless function.
+let databaseConnection: Promise<typeof mongoose> | undefined;
+app.use(async (_req, _res, next) => {
+  if (configured() && mongoose.connection.readyState !== 1) {
+    databaseConnection ??= mongoose.connect(config.mongo, {
+      serverSelectionTimeoutMS: 10000,
+    });
+    try {
+      await databaseConnection;
+    } catch (error) {
+      databaseConnection = undefined;
+      return next(error);
+    }
+  }
+  next();
+});
 app.use(helmetMiddleware(), cors({ origin: config.frontend, credentials: true }));
 app.use(
   "/api",
