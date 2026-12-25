@@ -355,12 +355,37 @@ async function runJob(job: any) {
   }
 }
 export function startSyncWorker() {
-  let busy = false,
-    stopped = false;
+  let stopped = false, delivering = false;
+  const deliver = async () => {
+    if (stopped || delivering || !config.smtpUser || !config.smtpPassword) return;
+    delivering = true;
+    try { await deliverSyncEmail(); }
+    catch { console.error("Sync email worker unavailable; will retry."); }
+    finally { delivering = false; }
+  };
   const tick = async () => {
-    if (busy || stopped) return;
-    busy = true;
-    try {
+    if (stopped) return;
+    await runSyncTick();
+  };
+  const timer = setInterval(() => {
+    void tick();
+    void deliver();
+  }, 2000);
+  void tick();
+  return () => {
+    stopped = true;
+    clearInterval(timer);
+  };
+}
+
+// Also called by the serverless request middleware. A process-local interval is
+// not reliable on platforms that freeze an instance after a response, so every
+// API request gets one opportunity to advance a queued or expired job.
+let syncTickBusy = false;
+export async function runSyncTick() {
+  if (syncTickBusy) return;
+  syncTickBusy = true;
+  try {
       const now = new Date();
       const job = await SyncJob.findOneAndUpdate(
         {
@@ -412,30 +437,7 @@ export function startSyncWorker() {
       }
     } catch {
       console.error("Analytics worker unavailable; will retry.");
-    } finally {
-      busy = false;
-    }
-  };
-  let delivering = false;
-  const deliver = async () => {
-    if (stopped || delivering || !config.smtpUser || !config.smtpPassword)
-      return;
-    delivering = true;
-    try {
-      await deliverSyncEmail();
-    } catch {
-      console.error("Sync email worker unavailable; will retry.");
-    } finally {
-      delivering = false;
-    }
-  };
-  const timer = setInterval(() => {
-    void tick();
-    void deliver();
-  }, 2000);
-  void tick();
-  return () => {
-    stopped = true;
-    clearInterval(timer);
-  };
+  } finally {
+    syncTickBusy = false;
+  }
 }

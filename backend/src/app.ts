@@ -1,6 +1,6 @@
 import { githubPush } from "./github-push.js";
 import { repositoryRoutes } from "./repository-routes.js";
-import { enqueueSync, migrateRepositories, startSyncWorker } from "./sync.js";
+import { enqueueSync, migrateRepositories, runSyncTick, startSyncWorker } from "./sync.js";
 import { deliverProfileDownloadEmail } from "./sync-email.js";
 import express from "express";
 import session from "express-session";
@@ -51,6 +51,7 @@ app.use(async (_req, _res, next) => {
     }
   }
   if (configured() && !stopSyncWorker) stopSyncWorker = startSyncWorker();
+  if (configured()) void runSyncTick();
   next();
 });
 app.use(helmetMiddleware(), cors({ origin: config.frontend, credentials: true }));
